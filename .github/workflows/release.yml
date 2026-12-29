@@ -21,6 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Before the bump, so the cache key comes from the committed Cargo.lock.
+      - uses: Swatinem/rust-cache@v2
+
       - name: Bump version
         id: version
         env:
@@ -34,8 +37,9 @@ jobs:
       - name: Install Inno Setup
         run: choco install innosetup -y --no-progress
 
-      - name: Test and build
-        run: ./scripts/build-installer.ps1
+      # CI already runs the tests on every push to main.
+      - name: Build
+        run: ./scripts/build-installer.ps1 -SkipTests
 
       # Nothing is pushed until the build above has passed.
       - name: Publish

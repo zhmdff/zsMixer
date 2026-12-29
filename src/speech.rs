@@ -84,7 +84,10 @@ impl WebRtcDetector {
                         .vad
                         .is_voice_segment(&self.frame)
                         .map_err(|_| anyhow::anyhow!("WebRTC VAD rejected an audio frame"))?;
-                    if sustained_voice(&mut self.voiced_history, voiced) {
+                    let recent = self
+                        .last_speech
+                        .is_some_and(|last| last.elapsed() <= Duration::from_secs(6));
+                    if sustained_voice(&mut self.voiced_history, voiced, recent) {
                         self.last_speech = Some(Instant::now());
                     }
                     self.frame.clear();
@@ -107,9 +110,10 @@ impl WebRtcDetector {
 
 /// Shifts one 10 ms VAD verdict into `history`; true when 20 of the last 30 are voiced,
 /// so short noise hits (footsteps, landings, rain spikes) do not count as talking.
-fn sustained_voice(history: &mut u32, voiced: bool) -> bool {
+/// Mid-conversation 12 are enough, so the next speaker's reply is not taken for gameplay.
+fn sustained_voice(history: &mut u32, voiced: bool, recent: bool) -> bool {
     *history = ((*history << 1) | u32::from(voiced)) & ((1 << 30) - 1);
-    history.count_ones() >= 20
+    history.count_ones() >= if recent { 12 } else { 20 }
 }
 
 #[cfg(test)]
@@ -119,14 +123,24 @@ mod tests {
     #[test]
     fn scattered_noise_hits_are_not_speech() {
         let mut history = 0;
-        assert!((0..300).all(|frame| !sustained_voice(&mut history, frame % 4 == 0)));
+        assert!((0..300).all(|frame| !sustained_voice(&mut history, frame % 4 == 0, false)));
     }
 
     #[test]
     fn continuous_voice_is_speech() {
         let mut history = 0;
-        let heard: Vec<_> = (0..30).map(|_| sustained_voice(&mut history, true)).collect();
+        let heard: Vec<_> = (0..30).map(|_| sustained_voice(&mut history, true, false)).collect();
         assert!(!heard[18] && heard[19] && heard[29]);
+    }
+
+    #[test]
+    fn broken_up_reply_counts_only_mid_conversation() {
+        let (mut cold, mut warm) = (0, 0);
+        for frame in 0..60 {
+            let voiced = frame % 2 == 0;
+            assert!(!sustained_voice(&mut cold, voiced, false));
+            assert_eq!(sustained_voice(&mut warm, voiced, true), frame >= 22);
+        }
     }
 }
 

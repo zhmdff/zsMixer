@@ -22,8 +22,11 @@ SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayName=zsMixer
 Uninstallable=yes
+; Held by the running app (single-instance plugin), so Setup asks to close it.
+AppMutex=com.zsmixer.desktop-sim
 
 [Tasks]
+Name: "startup"; Description: "Start zsMixer when Windows starts"; GroupDescription: "Startup:"
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
 [Files]
@@ -35,5 +38,35 @@ Source: "{#BuildDir}\config.example.toml"; DestDir: "{app}"; Flags: ignoreversio
 Name: "{group}\zsMixer"; Filename: "{app}\zsMixer.exe"; WorkingDir: "{app}"
 Name: "{autodesktop}\zsMixer"; Filename: "{app}\zsMixer.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
+[Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "zsMixer"; ValueData: """{app}\zsMixer.exe"" --background"; Tasks: startup
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "zsMixer"; Flags: deletevalue; Tasks: not startup
+
 [Run]
 Filename: "{app}\zsMixer.exe"; Description: "Launch zsMixer"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent
+
+[Code]
+const
+  RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+
+var
+  StartupChecked: Boolean;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  { On upgrade, respect "Start with Windows" having been turned off in the tray. }
+  if (CurPageID = wpSelectTasks) and not StartupChecked then
+  begin
+    StartupChecked := True;
+    if FileExists(ExpandConstant('{app}\zsMixer.exe')) and
+       not RegValueExists(HKEY_CURRENT_USER, RunKey, 'zsMixer') then
+      WizardSelectTasks('!startup');
+  end;
+end;
+
+{ Covers values written by the tray menu as well as by Setup. }
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+    RegDeleteValue(HKEY_CURRENT_USER, RunKey, 'zsMixer');
+end;

@@ -18,6 +18,7 @@ pub struct Config {
 #[serde(default)]
 pub struct AppConfig {
     pub restore_on_exit: bool,
+    pub enabled: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -120,6 +121,7 @@ impl Default for AppConfig {
     fn default() -> Self {
         Self {
             restore_on_exit: true,
+            enabled: true,
         }
     }
 }
@@ -207,6 +209,12 @@ mod tests {
                 .iter()
                 .any(|name| name == "spotify.exe")
         );
+    }
+
+    #[test]
+    fn enabled_defaults_to_true() {
+        let config: Config = toml::from_str("[app]\nrestore_on_exit = false").unwrap();
+        assert!(config.app.enabled);
     }
 
     #[test]

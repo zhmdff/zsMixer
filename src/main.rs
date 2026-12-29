@@ -20,10 +20,18 @@ fn get_settings() -> Result<Config, String> {
 
 #[tauri::command]
 fn save_settings(config: Config, runtime: State<'_, Runtime>) -> Result<(), String> {
+    let saved = Config::load().map_err(|error| format!("{error:#}"))?;
+    let config = keep_enabled(config, &saved);
     config.save().map_err(|error| format!("{error:#}"))?;
     runtime
         .apply_config(config)
         .map_err(|error| format!("settings were saved, but live application failed: {error:#}"))
+}
+
+/// The dashboard holds a stale copy of `enabled`; only the tray may change it.
+fn keep_enabled(mut incoming: Config, saved: &Config) -> Config {
+    incoming.app.enabled = saved.app.enabled;
+    incoming
 }
 
 #[tauri::command]
@@ -55,5 +63,22 @@ fn main() {
             error!("failed to start zsMixer desktop app: {error}");
             std::process::exit(1);
         });
-    app.run(|_, _| {});
+    app.run(|app, event| {
+        // Tauri exits the process without dropping managed state.
+        if let tauri::RunEvent::Exit = event {
+            app.state::<Runtime>().shutdown();
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn save_keeps_tray_enabled_state() {
+        let mut saved = Config::default();
+        saved.app.enabled = false;
+        assert!(!keep_enabled(Config::default(), &saved).app.enabled);
+    }
 }

@@ -50,7 +50,7 @@ impl Default for RuntimeStatus {
 pub struct Runtime {
     commands: Sender<EngineCommand>,
     status: Arc<Mutex<RuntimeStatus>>,
-    worker: Option<JoinHandle<()>>,
+    worker: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl Runtime {
@@ -73,7 +73,7 @@ impl Runtime {
         Self {
             commands,
             status,
-            worker: Some(worker),
+            worker: Mutex::new(Some(worker)),
         }
     }
 
@@ -82,6 +82,15 @@ impl Runtime {
             .lock()
             .map(|status| status.clone())
             .map_err(|error| anyhow::anyhow!("runtime status lock poisoned: {error}"))
+    }
+
+    /// Stops the engine and waits for it to restore volumes. Safe to call twice.
+    pub fn shutdown(&self) {
+        let _ = self.commands.send(EngineCommand::Shutdown);
+        let worker = self.worker.lock().ok().and_then(|mut worker| worker.take());
+        if let Some(Err(error)) = worker.map(JoinHandle::join) {
+            error!("zsMixer runtime worker panicked: {error:?}");
+        }
     }
 
     pub fn apply_config(&self, config: Config) -> anyhow::Result<()> {
@@ -93,12 +102,7 @@ impl Runtime {
 
 impl Drop for Runtime {
     fn drop(&mut self) {
-        let _ = self.commands.send(EngineCommand::Shutdown);
-        if let Some(worker) = self.worker.take() {
-            if let Err(error) = worker.join() {
-                error!("zsMixer runtime worker panicked: {error:?}");
-            }
-        }
+        self.shutdown();
     }
 }
 
@@ -142,7 +146,11 @@ fn run_engine(
                         backend.set_restore_on_drop(updated.app.restore_on_exit);
                         deadzone.store(updated.input.gamepad_deadzone.to_bits(), Ordering::Relaxed);
                         selector.update_config(&updated.games);
-                        controller.update_config(&updated, Instant::now());
+                        if updated.app.enabled && !config.app.enabled {
+                            controller = controller::Controller::new(&updated);
+                        } else {
+                            controller.update_config(&updated, Instant::now());
+                        }
                         config = updated;
                         detector.stop();
                         current_error = None;
@@ -156,6 +164,25 @@ fn run_engine(
             }
             if !running.load(Ordering::Acquire) {
                 break;
+            }
+
+            if !config.app.enabled {
+                detector.stop();
+                let error = backend
+                    .release()
+                    .err()
+                    .map(|error| format!("Could not restore Spotify volume: {error:#}"));
+                publish_if_due(
+                    &app,
+                    &status,
+                    &mut last_status,
+                    RuntimeStatus {
+                        error,
+                        ..RuntimeStatus::default()
+                    },
+                )?;
+                thread::sleep(Duration::from_millis(200));
+                continue;
             }
 
             if let Err(error) = backend.refresh_sessions(&mut sessions) {

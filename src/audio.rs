@@ -249,6 +249,14 @@ impl AudioBackend {
         Ok(())
     }
 
+    /// Restores Spotify and forgets the baselines, so the next read is fresh.
+    pub fn release(&mut self) -> anyhow::Result<()> {
+        self.restore_original_volumes()?;
+        self.original_volumes.clear();
+        self.last_applied_volumes.clear();
+        Ok(())
+    }
+
     pub fn restore_original_volumes(&self) -> anyhow::Result<()> {
         let mut failures = Vec::new();
         for (session_key, (volume, original)) in &self.original_volumes {

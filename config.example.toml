@@ -24,3 +24,6 @@ exclude = ["spotify.exe", "discord.exe", "chrome.exe", "msedge.exe", "firefox.ex
 [app]
 restore_on_exit = true
 enabled = true
+
+[speech]
+engine = "silero" # or "webrtc"

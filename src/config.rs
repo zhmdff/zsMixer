@@ -12,6 +12,21 @@ pub struct Config {
     pub input: InputConfig,
     pub games: GameConfig,
     pub app: AppConfig,
+    pub speech: SpeechConfig,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SpeechEngine {
+    #[default]
+    Silero,
+    Webrtc,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct SpeechConfig {
+    pub engine: SpeechEngine,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -221,6 +236,7 @@ mod tests {
     fn enabled_defaults_to_true() {
         let config: Config = toml::from_str("[app]\nrestore_on_exit = false").unwrap();
         assert!(config.app.enabled);
+        assert_eq!(config.speech.engine, SpeechEngine::Silero);
     }
 
     #[test]

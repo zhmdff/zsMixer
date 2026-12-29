@@ -1,6 +1,6 @@
 # zsMixer
 
-zsMixer is a Windows-only desktop app built with Rust and Tauri. It adjusts Spotify's desktop audio-session volume based on game audio, player input, and WebRTC voice activity detection.
+zsMixer is a Windows-only desktop app built with Rust and Tauri. It adjusts Spotify's desktop audio-session volume based on game audio, player input, and voice activity detection.
 
 ## Install
 
@@ -59,6 +59,6 @@ Scaffold only: CI compiles it, but audio, speech, input and autostart are not im
 
 ## MVP scope and limitations
 
-Included: Tauri desktop dashboard and settings editor, Windows audio-session monitoring and Spotify session control, automatic game selection and overrides, keyboard/mouse plus XInput activity, state delays and fades, original-volume restoration, and process-loopback speech detection through WebRTC VAD, system-tray controls, and start with Windows.
+Included: Tauri desktop dashboard and settings editor, Windows audio-session monitoring and Spotify session control, automatic game selection and overrides, keyboard/mouse plus XInput activity, state delays and fades, original-volume restoration, and process-loopback speech detection (Silero VAD by default, WebRTC VAD selectable, automatic gain for quiet dialogue), system-tray controls, and start with Windows.
 
 Deferred: generic HID controllers, and the detector comparison/benchmark tool. The app does not interact with game memory or inject into game processes. Audio capture depends on Windows process loopback support and the shared Windows audio stack.

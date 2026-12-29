@@ -45,6 +45,8 @@ function readSettings() {
         values[key] = field.checked;
       } else if (field.type === "textarea") {
         values[key] = field.value.split(/\r?\n/).map((name) => name.trim()).filter(Boolean);
+      } else if (field.type === "select-one") {
+        values[key] = field.value;
       } else {
         values[key] = Number(field.value);
       }

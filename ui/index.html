@@ -55,7 +55,8 @@
           </fieldset>
           <fieldset>
             <legend>Timing and sensitivity</legend>
-            <label>Quiet game audio threshold (0–1) <input name="thresholds.quiet_peak" type="number" min="0" max="1" step="0.01" required /></label>
+            <label>Speech detection <select name="speech.engine"><option value="silero">Silero (recommended)</option><option value="webrtc">WebRTC</option></select></label>
+            <label>Quiet cutscene threshold (0–1) <input name="thresholds.quiet_peak" type="number" min="0" max="1" step="0.01" required /></label>
             <label>No input before cutscene (sec) <input name="timing.cutscene_idle_secs" type="number" min="0" max="3600" step="0.5" required /></label>
             <label>Enter cutscene delay (ms) <input name="timing.enter_low_ms" type="number" min="0" max="60000" step="50" required /></label>
             <label>Leave cutscene delay (ms) <input name="timing.exit_low_ms" type="number" min="0" max="60000" step="50" required /></label>

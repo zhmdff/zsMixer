@@ -1,12 +1,14 @@
 //! Scaffold: speech detection needs the Linux audio backend first.
-pub struct WebRtcDetector;
+use crate::config::SpeechEngine;
 
-impl WebRtcDetector {
+pub struct SpeechDetector;
+
+impl SpeechDetector {
     pub fn new() -> Self {
         Self
     }
 
-    pub fn detect(&mut self, _process_id: u32) -> anyhow::Result<bool> {
+    pub fn detect(&mut self, _process_id: u32, _engine: SpeechEngine) -> anyhow::Result<bool> {
         anyhow::bail!("Linux speech detection is not implemented yet")
     }
 

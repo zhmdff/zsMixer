@@ -33,6 +33,7 @@ windows = { version = "0.62", features = [
     "Win32_UI_Input_XboxController",
     "Win32_UI_WindowsAndMessaging",
 ] }
+silero-vad-crs = { version = "0.4.0", features = ["auto"] }
 
 [profile.release]
 lto = true

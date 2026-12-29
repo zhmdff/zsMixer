@@ -12,6 +12,9 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 use tracing::{error, info, warn};
 
+/// Below this the game is silent; anything louder is worth listening to.
+const MIN_DETECT_PEAK: f32 = 0.001;
+
 enum EngineCommand {
     UpdateConfig(Config),
     Shutdown,
@@ -119,7 +122,7 @@ fn run_engine(
     let deadzone = Arc::new(AtomicU32::new(config.input.gamepad_deadzone.to_bits()));
     let input_tracker = Arc::new(Mutex::new(input::InputTracker::default()));
     let input_thread = input::spawn(input_tracker.clone(), running.clone(), deadzone.clone());
-    let mut detector = speech::WebRtcDetector::new();
+    let mut detector = speech::SpeechDetector::new();
     let mut controller = controller::Controller::new(&config);
     let mut selector = game_detect::GameSelector::new(&config.games);
     let mut last_log = Instant::now();
@@ -212,8 +215,8 @@ fn run_engine(
                 .idle_for();
 
             let speech_present = if let Some(game) = game.as_ref() {
-                if game.peak >= config.thresholds.quiet_peak {
-                    match detector.detect(game.process_id) {
+                if game.peak >= MIN_DETECT_PEAK {
+                    match detector.detect(game.process_id, config.speech.engine) {
                         Ok(value) => {
                             last_speech_error = None;
                             value

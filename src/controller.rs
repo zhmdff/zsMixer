@@ -93,10 +93,11 @@ impl Controller {
     }
 
     fn desired_state(&self, signals: Signals) -> State {
-        if !signals.game_active || signals.game_peak < self.config.thresholds.quiet_peak {
+        if !signals.game_active {
             State::Max
-        } else if signals.input_idle
-            >= Duration::from_secs_f32(self.config.timing.cutscene_idle_secs)
+        } else if signals.game_peak >= self.config.thresholds.quiet_peak
+            && signals.input_idle
+                >= Duration::from_secs_f32(self.config.timing.cutscene_idle_secs)
         {
             State::Low
         } else if signals.speech_present {
@@ -158,11 +159,20 @@ mod tests {
         let config = Config::default();
         let mut controller = Controller::new(&config);
         let decision = controller.update(
-            signals(0.0, Duration::ZERO, true),
+            signals(0.0, Duration::from_secs(60), false),
             Instant::now() + Duration::from_secs(10),
         );
         assert_eq!(decision.state, State::Max);
         assert_eq!(decision.volume_fraction, config.volume.max / 100.0);
+    }
+
+    #[test]
+    fn quiet_dialogue_below_the_threshold_still_counts() {
+        let mut config = Config::default();
+        config.timing.enter_mid_ms = 0;
+        let mut controller = Controller::new(&config);
+        let decision = controller.update(signals(0.005, Duration::ZERO, true), Instant::now());
+        assert_eq!(decision.state, State::Mid);
     }
 
     #[test]

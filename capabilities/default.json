@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Allow the zsMixer window to use Tauri's core APIs.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

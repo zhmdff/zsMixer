@@ -1,0 +1,25 @@
+[volume]
+max = 100
+mid = 50
+low = 20
+
+[thresholds]
+quiet_peak = 0.02
+
+[timing]
+cutscene_idle_secs = 8
+enter_low_ms = 1500
+exit_low_ms = 3000
+enter_mid_ms = 600
+exit_mid_ms = 2000
+fade_ms = 500
+
+[input]
+gamepad_deadzone = 0.15
+
+[games]
+include = []
+exclude = ["spotify.exe", "discord.exe", "chrome.exe", "msedge.exe", "firefox.exe", "explorer.exe", "svchost.exe", "dwm.exe"]
+
+[app]
+restore_on_exit = true

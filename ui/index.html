@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>zsMixer</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <nav class="sidebar">
+      <strong class="brand">zsMixer</strong>
+      <a href="#dashboard" aria-current="page">Dashboard</a>
+      <a href="#settings">Settings</a>
+      <span id="connection" class="connection">Connecting…</span>
+    </nav>
+
+    <main>
+      <p id="runtime-error" class="error" role="alert" hidden></p>
+
+      <section id="dashboard">
+        <header>
+          <h1>Dashboard</h1>
+          <span id="mix-state" class="muted"></span>
+        </header>
+        <div class="row">
+          <div><b>Game</b><small id="game-name">No game detected</small></div>
+          <meter id="game-meter" min="0" max="1" value="0" aria-label="Game audio level"></meter>
+          <output id="game-level">0%</output>
+        </div>
+        <div class="row">
+          <div><b>Music</b><small id="music-detail">Spotify not playing</small></div>
+          <meter id="music-meter" min="0" max="1" value="0" aria-label="Spotify audio level"></meter>
+          <output id="music-level">0%</output>
+        </div>
+        <div class="row">
+          <div><b>Chat</b><small id="chat-detail">Discord silent</small></div>
+          <meter id="chat-meter" min="0" max="1" value="0" aria-label="Discord audio level"></meter>
+          <output id="chat-level">0%</output>
+        </div>
+      </section>
+
+      <section id="settings" hidden>
+        <header>
+          <h1>Settings</h1>
+          <button type="submit" form="settings-form" id="save-button">Save</button>
+        </header>
+        <p id="save-message" role="status" aria-live="polite"></p>
+        <form id="settings-form">
+          <fieldset>
+            <legend>Spotify volume (% of original)</legend>
+            <label>Normal gameplay <span><input name="volume.max" type="range" min="0" max="100" /><output id="max-output">100%</output></span></label>
+            <label>Characters talking <span><input name="volume.mid" type="range" min="0" max="100" /><output id="mid-output">50%</output></span></label>
+            <label>Cutscene <span><input name="volume.low" type="range" min="0" max="100" /><output id="low-output">20%</output></span></label>
+          </fieldset>
+          <fieldset>
+            <legend>Timing and sensitivity</legend>
+            <label>Quiet game audio threshold (0–1) <input name="thresholds.quiet_peak" type="number" min="0" max="1" step="0.01" required /></label>
+            <label>No input before cutscene (sec) <input name="timing.cutscene_idle_secs" type="number" min="0" max="3600" step="0.5" required /></label>
+            <label>Enter cutscene delay (ms) <input name="timing.enter_low_ms" type="number" min="0" max="60000" step="50" required /></label>
+            <label>Leave cutscene delay (ms) <input name="timing.exit_low_ms" type="number" min="0" max="60000" step="50" required /></label>
+            <label>Enter talking delay (ms) <input name="timing.enter_mid_ms" type="number" min="0" max="60000" step="50" required /></label>
+            <label>Leave talking delay (ms) <input name="timing.exit_mid_ms" type="number" min="0" max="60000" step="50" required /></label>
+            <label>Fade duration (ms) <input name="timing.fade_ms" type="number" min="0" max="60000" step="50" required /></label>
+            <label>Gamepad stick deadzone (0–1) <input name="input.gamepad_deadzone" type="number" min="0" max="1" step="0.01" required /></label>
+            <label>Restore Spotify volume on exit <input name="app.restore_on_exit" type="checkbox" /></label>
+          </fieldset>
+          <fieldset>
+            <legend>Game detection (one .exe per line)</legend>
+            <label class="stack">Always treat as game <textarea name="games.include" rows="3" placeholder="mygame.exe"></textarea></label>
+            <label class="stack">Never treat as game <textarea name="games.exclude" rows="8"></textarea></label>
+          </fieldset>
+        </form>
+      </section>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Allow the zsMixer window to use Tauri's core APIs.","local":true,"windows":["main"],"permissions":["core:default"]}}

@@ -24,6 +24,10 @@ impl AudioBackend {
         anyhow::bail!("Linux audio is not implemented yet")
     }
 
+    pub fn volume(&self, _session: &AudioSession) -> anyhow::Result<f32> {
+        anyhow::bail!("Linux audio is not implemented yet")
+    }
+
     pub fn original_volume(&mut self, _session: &AudioSession) -> anyhow::Result<f32> {
         anyhow::bail!("Linux audio is not implemented yet")
     }

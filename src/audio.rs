@@ -216,6 +216,10 @@ impl AudioBackend {
         Ok(())
     }
 
+    pub fn volume(&self, session: &AudioSession) -> anyhow::Result<f32> {
+        unsafe { session.volume.GetMasterVolume() }.context("read session volume")
+    }
+
     pub fn original_volume(&mut self, session: &AudioSession) -> anyhow::Result<f32> {
         if let Some((_, volume)) = self.original_volumes.get(&session.session_key) {
             return Ok(*volume);

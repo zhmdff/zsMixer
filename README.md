@@ -47,7 +47,7 @@ The script runs the tests, builds the optimized executable, and writes `dist\zsM
 
 The first launch writes `%APPDATA%\zsMixer\config.toml` with defaults. Settings can be changed in the window or by editing this file before the next launch.
 
-Volumes in the config are percentages of Spotify's original session volume (`100` preserves it, `50` halves it). `app.enabled` mirrors the tray's **Engine enabled** item. `games.include` and `games.exclude` contain executable names such as `eldenring.exe`.
+Volumes in the config are percentages of Spotify's original session volume (`100` preserves it, `50` halves it). While someone talks, `mid` and `low` are upper limits: music goes lower when needed to stay under the voice. `app.enabled` mirrors the tray's **Engine enabled** item. `games.include` and `games.exclude` contain executable names such as `eldenring.exe`.
 
 ## Releasing
 

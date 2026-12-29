@@ -124,6 +124,7 @@ fn run_engine(
     let input_thread = input::spawn(input_tracker.clone(), running.clone(), deadzone.clone());
     let mut detector = speech::SpeechDetector::new();
     let mut controller = controller::Controller::new(&config);
+    let mut ceiling = controller::VoiceCeiling::default();
     let mut selector = game_detect::GameSelector::new(&config.games);
     let mut last_log = Instant::now();
     let mut last_status = None;
@@ -242,11 +243,30 @@ fn run_engine(
                 false
             };
 
+            let voice_ceiling = match game {
+                Some(game) => {
+                    let voice = game.peak * backend.volume(game).unwrap_or(1.0);
+                    let music = sessions.iter().filter(|session| session.is_spotify).fold(
+                        0.0,
+                        |level: f32, session| {
+                            let original = backend.original_volume(session).unwrap_or(1.0);
+                            level.max(session.peak * original)
+                        },
+                    );
+                    ceiling.update(speech_present, voice, music)
+                }
+                None => {
+                    ceiling = controller::VoiceCeiling::default();
+                    1.0
+                }
+            };
+
             let signals = controller::Signals {
                 game_active: game.is_some(),
                 game_peak: game.as_ref().map_or(0.0, |session| session.peak),
                 input_idle,
                 speech_present,
+                voice_ceiling,
             };
             let decision = controller.update(signals, Instant::now());
 

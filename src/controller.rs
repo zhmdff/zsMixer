@@ -16,6 +16,33 @@ pub struct Signals {
     pub game_peak: f32,
     pub input_idle: Duration,
     pub speech_present: bool,
+    /// Highest ducked volume that still leaves the music under the dialogue.
+    pub voice_ceiling: f32,
+}
+
+/// Turns the two meter readings into the highest music volume that stays under the voice.
+#[derive(Default)]
+pub struct VoiceCeiling {
+    voice: f32,
+    music: f32,
+}
+
+impl VoiceCeiling {
+    /// Both levels are what is audible at full volume: meter peak times session volume.
+    pub fn update(&mut self, speaking: bool, voice: f32, music: f32) -> f32 {
+        // Per 50 ms tick, so a level halves in about 3 s and the volume does not pump.
+        const DECAY: f32 = 0.9885;
+        // shortcut: compares peaks, and music sounds louder than speech at equal peak; lower if it still covers voices.
+        const MUSIC_TO_VOICE: f32 = 0.5;
+        self.music = music.max(self.music * DECAY);
+        if speaking {
+            self.voice = voice.max(self.voice * DECAY);
+        }
+        if self.voice == 0.0 || self.music == 0.0 {
+            return 1.0;
+        }
+        (MUSIC_TO_VOICE * self.voice / self.music).min(1.0)
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -70,8 +97,10 @@ impl Controller {
 
         let target = if !signals.game_active && self.state == State::Max {
             1.0
-        } else {
+        } else if self.state == State::Max {
             self.volume_for(self.state)
+        } else {
+            self.volume_for(self.state).min(signals.voice_ceiling)
         };
         if (target - self.fade_target).abs() >= 0.001 {
             self.fade_start = self.current_volume;
@@ -151,7 +180,26 @@ mod tests {
             game_peak: peak,
             input_idle: idle,
             speech_present: speech,
+            voice_ceiling: 1.0,
         }
+    }
+
+    #[test]
+    fn music_is_capped_under_the_voice() {
+        let mut ceiling = VoiceCeiling::default();
+        assert_eq!(ceiling.update(false, 0.3, 0.8), 1.0);
+        assert_eq!(ceiling.update(true, 0.2, 0.8), 0.125);
+        // A pause in the talking keeps the voice level.
+        assert!((ceiling.update(false, 0.9, 0.8) - 0.125).abs() < 0.001);
+
+        let mut config = Config::default();
+        config.timing.enter_mid_ms = 0;
+        config.timing.fade_ms = 0;
+        let mut controller = Controller::new(&config);
+        let mut quiet_voice = signals(0.5, Duration::ZERO, true);
+        quiet_voice.voice_ceiling = 0.125;
+        let decision = controller.update(quiet_voice, Instant::now());
+        assert_eq!(decision.volume_fraction, 0.125);
     }
 
     #[test]
@@ -187,6 +235,7 @@ mod tests {
                 game_peak: 0.0,
                 input_idle: Duration::ZERO,
                 speech_present: false,
+                voice_ceiling: 1.0,
             },
             Instant::now(),
         );

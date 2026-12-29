@@ -1,12 +1,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod audio;
+mod autostart;
 mod config;
 mod controller;
 mod game_detect;
 mod input;
 mod runtime;
 mod speech;
+mod tray;
 
 use config::Config;
 use runtime::{Runtime, RuntimeStatus};
@@ -48,10 +50,26 @@ fn main() {
         .init();
 
     let app = tauri::Builder::default()
+        // Must be the first plugin, so a second launch exits before starting an engine.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            tray::show_dashboard(app)
+        }))
         .setup(|app| {
             let runtime = Runtime::spawn(app.handle().clone());
             app.manage(runtime);
+            tray::create(app.handle())?;
+            if !std::env::args().any(|arg| arg == "--background") {
+                tray::show_dashboard(app.handle());
+            }
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                if let Err(error) = window.hide() {
+                    error!("could not hide the window: {error}");
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             get_settings,

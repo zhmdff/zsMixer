@@ -168,16 +168,16 @@ fn run_engine(
 
             if !config.app.enabled {
                 detector.stop();
-                let error = backend
-                    .release()
-                    .err()
-                    .map(|error| format!("Could not restore Spotify volume: {error:#}"));
+                if let Err(error) = backend.release() {
+                    warn!("could not restore Spotify volume: {error:#}");
+                    current_error = Some(format!("Could not restore Spotify volume: {error:#}"));
+                }
                 publish_if_due(
                     &app,
                     &status,
                     &mut last_status,
                     RuntimeStatus {
-                        error,
+                        error: current_error.clone(),
                         ..RuntimeStatus::default()
                     },
                 )?;
@@ -247,10 +247,12 @@ fn run_engine(
             };
             let decision = controller.update(signals, Instant::now());
 
-            for session in sessions.iter().filter(|session| session.is_spotify) {
+            let spotify = sessions.iter().filter(|session| session.is_spotify);
+            if let Some(error) = apply_each(spotify, |session| {
                 let original = backend.original_volume(session)?;
-                let volume = original * decision.volume_fraction;
-                backend.set_volume(session, volume)?;
+                backend.set_volume(session, original * decision.volume_fraction)
+            }) {
+                current_error = Some(format!("Could not set Spotify volume: {error}"));
             }
 
             if last_log.elapsed() >= Duration::from_secs(2) {
@@ -321,6 +323,21 @@ fn run_engine(
     }
 }
 
+/// A session can vanish mid-tick; that must not end the engine.
+fn apply_each<T>(
+    items: impl IntoIterator<Item = T>,
+    mut apply: impl FnMut(T) -> anyhow::Result<()>,
+) -> Option<String> {
+    let mut failure = None;
+    for item in items {
+        if let Err(error) = apply(item) {
+            tracing::debug!("audio session update failed: {error:#}");
+            failure = Some(format!("{error:#}"));
+        }
+    }
+    failure
+}
+
 fn peak_of(
     sessions: &[audio::AudioSession],
     matches: impl Fn(&audio::AudioSession) -> bool,
@@ -360,4 +377,21 @@ fn update_status(
         tracing::debug!("could not notify the window about runtime status: {error}");
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_failing_session_does_not_stop_the_others() {
+        let mut applied = Vec::new();
+        let error = apply_each([1, 2], |session| {
+            anyhow::ensure!(session != 1, "vanished");
+            applied.push(session);
+            Ok(())
+        });
+        assert_eq!(applied, [2]);
+        assert!(error.is_some_and(|error| error.contains("vanished")));
+    }
 }

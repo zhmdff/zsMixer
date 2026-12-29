@@ -249,12 +249,14 @@ impl AudioBackend {
         Ok(())
     }
 
-    /// Restores Spotify and forgets the baselines, so the next read is fresh.
+    /// Restores Spotify once and forgets the baselines, so the next read is fresh.
+    /// A vanished session is not retried.
     pub fn release(&mut self) -> anyhow::Result<()> {
-        self.restore_original_volumes()?;
-        self.original_volumes.clear();
         self.last_applied_volumes.clear();
-        Ok(())
+        restore_and_forget(&mut self.original_volumes, |(volume, original)| {
+            unsafe { volume.SetMasterVolume(*original, &windows_core::GUID::zeroed()) }
+                .context("restore Spotify session volume")
+        })
     }
 
     pub fn restore_original_volumes(&self) -> anyhow::Result<()> {
@@ -390,5 +392,31 @@ mod tests {
         assert_eq!(smoother.push(0.0), 0.0);
         assert_eq!(smoother.push(1.0), 0.5);
         assert_eq!(smoother.push(0.0), 1.0 / 3.0);
+    }
+}
+
+fn restore_and_forget<K, V>(
+    saved: &mut HashMap<K, V>,
+    restore: impl Fn(&V) -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
+    let mut result = Ok(());
+    for (_, value) in saved.drain() {
+        if let Err(error) = restore(&value) {
+            result = Err(error);
+        }
+    }
+    result
+}
+
+#[cfg(test)]
+mod release_tests {
+    use super::*;
+
+    #[test]
+    fn release_forgets_sessions_even_when_restore_fails() {
+        let mut saved = HashMap::from([("gone", false), ("live", true)]);
+        let restore = |ok: &bool| ok.then_some(()).context("session is gone");
+        assert!(restore_and_forget(&mut saved, restore).is_err());
+        assert!(saved.is_empty());
     }
 }

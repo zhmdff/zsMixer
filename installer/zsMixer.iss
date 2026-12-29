@@ -54,13 +54,17 @@ var
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
-  { On upgrade, respect "Start with Windows" having been turned off in the tray. }
+  { On upgrade, the registry (which the tray menu edits) wins over the remembered task. }
   if (CurPageID = wpSelectTasks) and not StartupChecked then
   begin
     StartupChecked := True;
-    if FileExists(ExpandConstant('{app}\zsMixer.exe')) and
-       not RegValueExists(HKEY_CURRENT_USER, RunKey, 'zsMixer') then
-      WizardSelectTasks('!startup');
+    if FileExists(ExpandConstant('{app}\zsMixer.exe')) then
+    begin
+      if RegValueExists(HKEY_CURRENT_USER, RunKey, 'zsMixer') then
+        WizardSelectTasks('startup')
+      else
+        WizardSelectTasks('!startup');
+    end;
   end;
 end;
 

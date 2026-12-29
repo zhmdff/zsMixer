@@ -14,17 +14,19 @@ pub struct WebRtcDetector {
     frame: Vec<i16>,
     buffer: Vec<u8>,
     last_speech: Option<Instant>,
+    voiced_history: u32,
     retry_after: Option<(u32, Instant)>,
 }
 
 impl WebRtcDetector {
     pub fn new() -> Self {
         Self {
-            vad: Vad::new_with_rate_and_mode(SampleRate::Rate48kHz, VadMode::Aggressive),
+            vad: Vad::new_with_rate_and_mode(SampleRate::Rate48kHz, VadMode::VeryAggressive),
             capture: None,
             frame: Vec::with_capacity(480),
             buffer: vec![0_u8; 48_000 * 2 * std::mem::size_of::<f32>() / 10],
             last_speech: None,
+            voiced_history: 0,
             retry_after: None,
         }
     }
@@ -34,6 +36,7 @@ impl WebRtcDetector {
             self.capture = None;
             self.frame.clear();
             self.last_speech = None;
+            self.voiced_history = 0;
             if let Some((retry_pid, until)) = self.retry_after {
                 if retry_pid == process_id && Instant::now() < until {
                     bail!("process loopback activation is in a retry backoff");
@@ -77,11 +80,11 @@ impl WebRtcDetector {
                     .clamp(i16::MIN as f32, i16::MAX as f32) as i16;
                 self.frame.push(mono);
                 if self.frame.len() == 480 {
-                    if self
+                    let voiced = self
                         .vad
                         .is_voice_segment(&self.frame)
-                        .map_err(|_| anyhow::anyhow!("WebRTC VAD rejected an audio frame"))?
-                    {
+                        .map_err(|_| anyhow::anyhow!("WebRTC VAD rejected an audio frame"))?;
+                    if sustained_voice(&mut self.voiced_history, voiced) {
                         self.last_speech = Some(Instant::now());
                     }
                     self.frame.clear();
@@ -97,7 +100,33 @@ impl WebRtcDetector {
         self.capture = None;
         self.frame.clear();
         self.last_speech = None;
+        self.voiced_history = 0;
         self.retry_after = None;
+    }
+}
+
+/// Shifts one 10 ms VAD verdict into `history`; true when 20 of the last 30 are voiced,
+/// so short noise hits (footsteps, landings, rain spikes) do not count as talking.
+fn sustained_voice(history: &mut u32, voiced: bool) -> bool {
+    *history = ((*history << 1) | u32::from(voiced)) & ((1 << 30) - 1);
+    history.count_ones() >= 20
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sustained_voice;
+
+    #[test]
+    fn scattered_noise_hits_are_not_speech() {
+        let mut history = 0;
+        assert!((0..300).all(|frame| !sustained_voice(&mut history, frame % 4 == 0)));
+    }
+
+    #[test]
+    fn continuous_voice_is_speech() {
+        let mut history = 0;
+        let heard: Vec<_> = (0..30).map(|_| sustained_voice(&mut history, true)).collect();
+        assert!(!heard[18] && heard[19] && heard[29]);
     }
 }
 

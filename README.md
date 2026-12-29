@@ -4,6 +4,8 @@ zsMixer is a Windows-only desktop app built with Rust and Tauri. It adjusts Spot
 
 ## Install
 
+Download from [GitHub Releases](https://github.com/zhmdff/zsMixer/releases).
+
 Run `zsMixer-Setup-<version>.exe`. It installs for the current user and does not need administrator rights. **Start zsMixer when Windows starts** is ticked by default; untick it if you do not want that.
 
 ## Using zsMixer
@@ -46,6 +48,14 @@ The script runs the tests, builds the optimized executable, and writes `dist\zsM
 The first launch writes `%APPDATA%\zsMixer\config.toml` with defaults. Settings can be changed in the window or by editing this file before the next launch.
 
 Volumes in the config are percentages of Spotify's original session volume (`100` preserves it, `50` halves it). `app.enabled` mirrors the tray's **Engine enabled** item. `games.include` and `games.exclude` contain executable names such as `eldenring.exe`.
+
+## Releasing
+
+Run the **Release** workflow on `main` (GitHub > Actions) and pick patch, minor or major.
+
+## Linux
+
+Scaffold only: CI compiles it, but audio, speech, input and autostart are not implemented, and no Linux download is published. Plan: `docs/superpowers/specs/2026-12-29-linux-release-design.md`.
 
 ## MVP scope and limitations
 

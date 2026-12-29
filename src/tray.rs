@@ -50,7 +50,11 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let startup = CheckMenuItem::with_id(
         app,
         "startup",
-        "Start with Windows",
+        if cfg!(windows) {
+            "Start with Windows"
+        } else {
+            "Start at login"
+        },
         true,
         autostart::is_enabled(),
         None::<&str>,

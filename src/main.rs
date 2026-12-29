@@ -1,12 +1,16 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg_attr(target_os = "linux", path = "linux/audio.rs")]
 mod audio;
+#[cfg_attr(target_os = "linux", path = "linux/autostart.rs")]
 mod autostart;
 mod config;
 mod controller;
 mod game_detect;
+#[cfg_attr(target_os = "linux", path = "linux/input.rs")]
 mod input;
 mod runtime;
+#[cfg_attr(target_os = "linux", path = "linux/speech.rs")]
 mod speech;
 mod tray;
 

@@ -52,13 +52,26 @@ const
 var
   StartupChecked: Boolean;
 
+{ False for fresh installs and for builds that predate the startup task. }
+function StartupTaskOffered: Boolean;
+var
+  Key, Selected, Deselected: String;
+begin
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{97048415-4A4D-4EE9-B29B-7301CC2B8F16}_is1';
+  Selected := '';
+  Deselected := '';
+  RegQueryStringValue(HKEY_CURRENT_USER, Key, 'Inno Setup: Selected Tasks', Selected);
+  RegQueryStringValue(HKEY_CURRENT_USER, Key, 'Inno Setup: Deselected Tasks', Deselected);
+  Result := Pos('startup', Selected + ',' + Deselected) > 0;
+end;
+
 procedure CurPageChanged(CurPageID: Integer);
 begin
   { On upgrade, the registry (which the tray menu edits) wins over the remembered task. }
   if (CurPageID = wpSelectTasks) and not StartupChecked then
   begin
     StartupChecked := True;
-    if FileExists(ExpandConstant('{app}\zsMixer.exe')) then
+    if StartupTaskOffered then
     begin
       if RegValueExists(HKEY_CURRENT_USER, RunKey, 'zsMixer') then
         WizardSelectTasks('startup')

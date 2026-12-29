@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version part to bump
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  windows:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bump version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          $version = ./scripts/set-version.ps1 -Bump $env:BUMP
+          cargo update --workspace
+          if ($LASTEXITCODE -ne 0) { throw 'cargo update failed.' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Test and build
+        run: ./scripts/build-installer.ps1
+
+      # Nothing is pushed until the build above has passed.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "chore: release v$env:VERSION" -- Cargo.toml Cargo.lock tauri.conf.json
+          git tag "v$env:VERSION"
+          git push --atomic origin HEAD:main "v$env:VERSION"
+          gh release create "v$env:VERSION" "dist/zsMixer-Setup-$env:VERSION.exe" dist/zsMixer.exe --title "v$env:VERSION" --generate-notes

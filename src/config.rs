@@ -185,9 +185,15 @@ impl Config {
 }
 
 fn config_path() -> anyhow::Result<PathBuf> {
+    #[cfg(windows)]
     let root = std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .context("APPDATA is not available")?;
+    #[cfg(not(windows))]
+    let root = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
+        .context("neither XDG_CONFIG_HOME nor HOME is set")?;
     Ok(root.join("zsMixer").join("config.toml"))
 }
 
